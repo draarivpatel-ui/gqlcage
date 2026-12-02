@@ -23,6 +23,7 @@ All stable machine-readable codes begin with `GQLCAGE_`.
 | `GQLCAGE_ALIASES_EXCEEDED` | expanded alias count exceeded |
 | `GQLCAGE_DUPLICATE_FIELDS_EXCEEDED` | repeated key or field count exceeded |
 | `GQLCAGE_ROOT_FIELDS_EXCEEDED` | distinct root response key count exceeded |
+| `GQLCAGE_SUBSCRIPTION_ONE_ROOT` | subscription selects more or fewer than one root field |
 | `GQLCAGE_OPERATIONS_EXCEEDED` | operation count exceeded |
 | `GQLCAGE_OPERATION_NAME_REQUIRED` | operation name missing |
 | `GQLCAGE_OPERATION_TYPE_BLOCKED` | operation type outside allow list |

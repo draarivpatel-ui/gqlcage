@@ -11,6 +11,7 @@ Zero-dependency GraphQL query security firewall, iterative parser, and denial of
 - Memoized fragment DAG analysis. Shared fragment expansions are computed algebraically, so exponential fan-out does not cause exponential CPU or memory use.
 - Circular, unknown, and duplicate fragment detection.
 - Effective depth, expanded field, alias, duplicate field, directive, argument, variable, input nesting, string length, root field, operation count, and complexity limits.
+- Subscription operations must select exactly one root field.
 - Introspection is blocked by default. `__typename` has a separate policy switch.
 - Operation type allow lists and executable-document-only parsing. SDL such as `type`, `schema`, and `extend` is rejected.
 - HTTP JSON request auditing with batch blocking, byte limits, variables depth and size limits, strict JSON data checks, prototype pollution key detection, and an Express-style middleware helper.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Reject subscription operations that do not select exactly one root field (`GQLCAGE_SUBSCRIPTION_ONE_ROOT`).
+
 ## 1.0.0 - 2026-11-27
 
 Initial release.

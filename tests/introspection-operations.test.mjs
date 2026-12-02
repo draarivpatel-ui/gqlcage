@@ -211,3 +211,59 @@ test('operation metrics are worst single operation rather than sum', () => {
   assert.equal(report.metrics.expandedFields, 2);
   assert.equal(report.metrics.complexity, 2);
 });
+
+test('named subscription with one root field remains safe', () => {
+  const report = auditGraphQL('subscription S { event { id } }');
+  assert.equal(report.safe, true);
+  assert.equal(hasFinding(report, 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), false);
+});
+
+test('anonymous subscription with one root field remains safe', () => {
+  const report = auditGraphQL('subscription { event { id } }');
+  assert.equal(report.safe, true);
+  assert.equal(hasFinding(report, 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), false);
+});
+
+test('named subscription with multiple root fields is unsafe', () => {
+  const report = auditGraphQL('subscription S { a b }');
+  assert.equal(report.safe, false);
+  assert.equal(hasFinding(report, 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), true);
+  const finding = report.findings.find((item) => item.code === 'GQLCAGE_SUBSCRIPTION_ONE_ROOT');
+  assert.equal(finding.path, 'operation.S');
+  assert.equal(typeof finding.line, 'number');
+  assert.equal(typeof finding.column, 'number');
+  assert.equal(finding.details.rootFields, 2);
+});
+
+test('anonymous subscription with multiple root fields is unsafe', () => {
+  const report = auditGraphQL('subscription { a b }');
+  assert.equal(report.safe, false);
+  assert.equal(hasFinding(report, 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), true);
+  const finding = report.findings.find((item) => item.code === 'GQLCAGE_SUBSCRIPTION_ONE_ROOT');
+  assert.equal(finding.path, 'operation.anonymous');
+  assert.equal(finding.details.rootFields, 2);
+});
+
+test('subscription root fields contributed by fragments are counted', () => {
+  const report = auditGraphQL('fragment F on T { a b } subscription S { ...F }');
+  assert.equal(report.safe, false);
+  assert.equal(hasFinding(report, 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), true);
+  assert.equal(report.findings.find((item) => item.code === 'GQLCAGE_SUBSCRIPTION_ONE_ROOT').details.rootFields, 2);
+});
+
+test('subscription with one field via fragment remains safe', () => {
+  assert.equal(auditGraphQL('fragment F on T { event } subscription S { ...F }').safe, true);
+});
+
+test('subscription with inline fragments contributing multiple roots is unsafe', () => {
+  const report = auditGraphQL('subscription S { ... on T { a } ... on U { b } }');
+  assert.equal(report.safe, false);
+  assert.equal(hasFinding(report, 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), true);
+});
+
+test('queries and mutations with multiple root fields remain unaffected', () => {
+  assert.equal(auditGraphQL('query Q { a b }').safe, true);
+  assert.equal(auditGraphQL('mutation M { a b }').safe, true);
+  assert.equal(hasFinding(auditGraphQL('query Q { a b }'), 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), false);
+  assert.equal(hasFinding(auditGraphQL('mutation M { a b }'), 'GQLCAGE_SUBSCRIPTION_ONE_ROOT'), false);
+});

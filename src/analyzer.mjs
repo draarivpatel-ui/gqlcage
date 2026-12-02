@@ -403,6 +403,29 @@ function scanDirectivesStatic(directives, sink, path, limits) {
   for (const directive of directives) scanArgumentsStatic(directive.arguments, sink, path + '.@' + directive.name, limits);
 }
 
+function collectSubscriptionRootFields(selectionSet, fragmentDefinitions, seenFragments = new Set()) {
+  const fields = [];
+  for (const selection of selectionSet.selections) {
+    if (selection.kind === 'Field') {
+      fields.push(selection);
+      continue;
+    }
+    if (selection.kind === 'InlineFragment') {
+      fields.push(...collectSubscriptionRootFields(selection.selectionSet, fragmentDefinitions, seenFragments));
+      continue;
+    }
+    if (selection.kind === 'FragmentSpread') {
+      if (seenFragments.has(selection.name)) continue;
+      seenFragments.add(selection.name);
+      const fragment = fragmentDefinitions.get(selection.name);
+      if (fragment) {
+        fields.push(...collectSubscriptionRootFields(fragment.selectionSet, fragmentDefinitions, seenFragments));
+      }
+    }
+  }
+  return fields;
+}
+
 function scanStaticDocument(document, policy, sink) {
   const limits = { inputDepth: 0, maxStringLength: 0 };
   const operationNames = new Set();
@@ -415,11 +438,17 @@ function scanStaticDocument(document, policy, sink) {
     if (definition.kind === 'FragmentDefinition') fragments.push(definition);
   }
 
+  const fragmentDefinitions = new Map();
+  for (const fragment of fragments) {
+    if (!fragmentDefinitions.has(fragment.name)) fragmentDefinitions.set(fragment.name, fragment);
+  }
+
   for (const operation of operations) {
+    const operationPath = operation.name ? 'operation.' + operation.name : 'operation.anonymous';
     if (operation.name) {
       if (operationNames.has(operation.name)) {
         sink.add(makeFinding(GQLCAGE_ERROR_CODES.DUPLICATE_OPERATION, 'operation names must be unique', {
-          path: 'operation.' + operation.name,
+          path: operationPath,
           line: operation.loc.line,
           column: operation.loc.column,
           details: { name: operation.name }
@@ -429,7 +458,7 @@ function scanStaticDocument(document, policy, sink) {
     }
     if (!policy.allowedOperations.includes(operation.operation)) {
       sink.add(makeFinding(GQLCAGE_ERROR_CODES.OPERATION_TYPE_BLOCKED, 'operation type is blocked by policy', {
-        path: operation.name ? 'operation.' + operation.name : 'operation.anonymous',
+        path: operationPath,
         line: operation.loc.line,
         column: operation.loc.column,
         details: { operation: operation.operation }
@@ -441,6 +470,19 @@ function scanStaticDocument(document, policy, sink) {
         line: operation.loc.line,
         column: operation.loc.column
       }));
+    }
+    if (operation.operation === 'subscription') {
+      const rootFields = collectSubscriptionRootFields(operation.selectionSet, fragmentDefinitions);
+      if (rootFields.length !== 1) {
+        const locNode = rootFields.length > 1 ? rootFields[1] : operation;
+        const loc = locationOf(locNode);
+        sink.add(makeFinding(GQLCAGE_ERROR_CODES.SUBSCRIPTION_ONE_ROOT, 'subscription operations must select exactly one root field', {
+          path: operationPath,
+          line: loc.line,
+          column: loc.column,
+          details: { rootFields: rootFields.length }
+        }));
+      }
     }
 
     const variableNames = new Set();

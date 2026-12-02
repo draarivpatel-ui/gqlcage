@@ -20,7 +20,7 @@ Named fragments form a directed graph. Cycles are rejected. Acyclic graphs are t
 
 ### Shape amplification
 
-Aliases, repeated response keys, repeated underlying fields, root fields, operation count, arguments, directives, variables, input nesting, string length, token count, and byte count are capped.
+Aliases, repeated response keys, repeated underlying fields, root fields, operation count, arguments, directives, variables, input nesting, string length, token count, and byte count are capped. Subscription operations are also required to select exactly one root field so a single document cannot open multiple independent event streams.
 
 ### Introspection policy
 
